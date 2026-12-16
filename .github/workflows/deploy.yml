@@ -168,7 +168,24 @@ jobs:
           # and dumps. It is runtime state and must survive deploys, so the
           # tarball never contains it — src/index.js copies in any new default
           # files on boot without overwriting existing ones.
-          sudo tar xzf /tmp/tickets-app.tar.gz -C "$APP"
+          #
+          # Everything the tarball does contain is replaced outright rather
+          # than extracted over the old copy. Extracting in place never removes
+          # a file deleted from the repo, and a stale file is not harmless:
+          # every .js under src/routes is registered as a route, so the old
+          # src/routes/transcripts/[guild].js (deleted in ffba622) collided
+          # with the new /transcripts/:ticket and kept the HTTP server down.
+          # Extracting to a staging directory first means a bad tarball fails
+          # here, before anything in $APP has been touched.
+          STAGE=$(sudo mktemp -d)
+          sudo tar xzf /tmp/tickets-app.tar.gz -C "$STAGE"
+          for dir in src scripts db; do
+            sudo test -d "$STAGE/$dir"
+            sudo rm -rf "${APP:?}/${dir:?}"
+            sudo mv "$STAGE/$dir" "$APP/$dir"
+          done
+          sudo cp "$STAGE/package.json" "$STAGE/bun.lock" "$STAGE/jsconfig.json" "$APP/"
+          sudo rm -rf "${STAGE:?}"
           sudo chown -R "$BOT_USER:$BOT_USER" "$APP"
 
           # One-time config changes for an existing install, which keeps its
