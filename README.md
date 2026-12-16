@@ -102,6 +102,15 @@ environment.
   `templates.transcript: transcript.md` in `user/config.yml` for the
   plain-text version. An existing install keeps its own `config.yml`; the
   deploy workflow switches it over once, and leaves it alone after that.
+- **View transcripts in the browser.** When the dashboard is served over
+  HTTPS (`HTTP_EXTERNAL` starts with `https://`), the archive message gets a
+  **View transcript** button that opens the transcript as a web page at
+  `/transcripts/<ticket id>`, so nobody has to download the HTML file. The
+  page asks for Discord login and shows the ticket only to the member who
+  opened it and to staff (the same rules as `/transcript`). It is rendered
+  from the archive on every visit, so the link never expires and its images
+  are signed fresh each time. The HTML file is still attached as the offline
+  copy. `TRANSCRIPT_VIEWER=false` turns the button and page off.
 - **Optional object storage.** Transcripts and archived attachments can be
   mirrored to S3-compatible storage, with presigned links; local storage
   remains the default. Member avatars are mirrored too, so transcripts keep
