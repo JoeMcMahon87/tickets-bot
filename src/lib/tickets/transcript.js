@@ -25,6 +25,7 @@ const {
 	resolveTranscriptTarget,
 } = require('../transcript');
 const { embedTicketImages } = require('../transcript-inline');
+const { viewerComponents } = require('../transcript-viewer');
 const { pools } = require('../threads');
 
 const { transcript: pool } = pools;
@@ -99,9 +100,12 @@ async function fetchTicketForTranscript(client, where) {
  *
  * @param {import("client")} client
  * @param {object} ticket a ticket fetched with TRANSCRIPT_INCLUDE
+ * @param {object} [options]
+ * @param {boolean} [options.embedImages] put image bytes in an HTML file; the
+ *   viewer, which signs fresh links on every visit, turns this off
  * @returns {Promise<{contentType: string, fileName: string, html: boolean, transcript: string}>}
  */
-async function renderTranscript(client, ticket) {
+async function renderTranscript(client, ticket, { embedImages = true } = {}) {
 	// Decryption happens on a worker thread; media resolution has to happen
 	// back here, because presigning needs the S3 client.
 	ticket = await pool.queue(w => w(ticket));
@@ -141,7 +145,7 @@ async function renderTranscript(client, ticket) {
 	}, undefined, { escape: html ? escapeHtml : text => text });
 
 	let transcript = render();
-	if (html) {
+	if (html && embedImages) {
 		transcript = await embedTicketImages({
 			limit: MAX_ATTACHMENT_BYTES,
 			log: client.log,
@@ -171,6 +175,7 @@ async function renderTranscript(client, ticket) {
  * presigned and expires, which would leave an archive channel full of dead
  * URLs. A transcript too large to attach falls back to a link when object
  * storage is configured, and otherwise says how to fetch it.
+ * A "View transcript" button links to src/lib/transcript-viewer.js's page.
  *
  * @param {import("client")} client
  * @param {object} closedTicket the ticket as `finallyClose` has it
@@ -248,10 +253,13 @@ async function postClosedTranscript(client, closedTicket) {
 		});
 	}
 
+	const components = viewerComponents(ticket.id, getMessage('transcripts.archive.view'));
+
 	const bytes = Buffer.byteLength(transcript, 'utf8');
 
 	if (bytes <= MAX_ATTACHMENT_BYTES) {
 		await channel.send({
+			components,
 			embeds: [embed],
 			files: [
 				new AttachmentBuilder()
@@ -287,7 +295,10 @@ async function postClosedTranscript(client, closedTicket) {
 		embed.setDescription(getMessage('transcripts.archive.too_large', { number: ticket.number }));
 	}
 
-	await channel.send({ embeds: [embed] });
+	await channel.send({
+		components,
+		embeds: [embed],
+	});
 }
 
 module.exports = {

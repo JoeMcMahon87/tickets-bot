@@ -73,6 +73,11 @@ const env = {
 	TRANSCRIPT_INLINE_IMAGE_BYTES: v =>
 		(!v || (Number.isInteger(Number(v)) && Number(v) >= 0)) ||
 		new Error('must be a whole number of bytes, or 0 to disable'),
+	// Optional. The transcript viewer is on whenever HTTP_EXTERNAL is HTTPS;
+	// "false" turns it off. See src/lib/transcript-viewer.js.
+	TRANSCRIPT_VIEWER: v =>
+		(!v || v === 'true' || v === 'false') ||
+		new Error('must be "true" or "false"'),
 };
 
 const load = options => {
