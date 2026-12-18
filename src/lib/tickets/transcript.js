@@ -171,11 +171,11 @@ async function renderTranscript(client, ticket, { embedImages = true } = {}) {
  * `transcripts.onClose` in config.yml does. Called from the close path and
  * never awaited there: a ticket must close whatever happens here.
  *
- * The transcript is attached as a file rather than linked, because a link is
- * presigned and expires, which would leave an archive channel full of dead
- * URLs. A transcript too large to attach falls back to a link when object
+ * When the dashboard is served over HTTPS, the message carries only a "View
+ * transcript" button to src/lib/transcript-viewer.js's page, which never
+ * expires. Otherwise the transcript is attached as a file (a presigned link
+ * would expire); one too large to attach falls back to a link when object
  * storage is configured, and otherwise says how to fetch it.
- * A "View transcript" button links to src/lib/transcript-viewer.js's page.
  *
  * @param {import("client")} client
  * @param {object} closedTicket the ticket as `finallyClose` has it
@@ -209,12 +209,6 @@ async function postClosedTranscript(client, closedTicket) {
 	if (!ticket) return;
 
 	const getMessage = client.i18n.getLocale(ticket.guild.locale);
-	const {
-		contentType,
-		fileName,
-		html,
-		transcript,
-	} = await renderTranscript(client, ticket);
 
 	const embed = new ExtendedEmbedBuilder({
 		iconURL: client.guilds.cache.get(ticket.guildId)?.iconURL(),
@@ -253,13 +247,29 @@ async function postClosedTranscript(client, closedTicket) {
 		});
 	}
 
+	// With the viewer on, the button is the transcript: nothing is rendered
+	// or attached here, and the page renders from the archive when opened.
 	const components = viewerComponents(ticket.id, getMessage('transcripts.archive.view'));
+	if (components.length > 0) {
+		await channel.send({
+			components,
+			embeds: [embed],
+		});
+		return;
+	}
 
+	// Without it (no HTTPS dashboard), attach the file so the archive
+	// channel still holds a readable transcript.
+	const {
+		contentType,
+		fileName,
+		html,
+		transcript,
+	} = await renderTranscript(client, ticket);
 	const bytes = Buffer.byteLength(transcript, 'utf8');
 
 	if (bytes <= MAX_ATTACHMENT_BYTES) {
 		await channel.send({
-			components,
 			embeds: [embed],
 			files: [
 				new AttachmentBuilder()
@@ -295,10 +305,7 @@ async function postClosedTranscript(client, closedTicket) {
 		embed.setDescription(getMessage('transcripts.archive.too_large', { number: ticket.number }));
 	}
 
-	await channel.send({
-		components,
-		embeds: [embed],
-	});
+	await channel.send({ embeds: [embed] });
 }
 
 module.exports = {

@@ -109,8 +109,10 @@ environment.
   page asks for Discord login and shows the ticket only to the member who
   opened it and to staff (the same rules as `/transcript`). It is rendered
   from the archive on every visit, so the link never expires and its images
-  are signed fresh each time. The HTML file is still attached as the offline
-  copy. `TRANSCRIPT_VIEWER=false` turns the button and page off.
+  are signed fresh each time. With the viewer on, the archive message carries
+  only the button, with no file attached; `/transcript` still downloads the
+  file on request. `TRANSCRIPT_VIEWER=false` turns the button and page off,
+  and the archive message goes back to attaching the HTML file.
 - **Optional object storage.** Transcripts and archived attachments can be
   mirrored to S3-compatible storage, with presigned links; local storage
   remains the default. Member avatars are mirrored too, so transcripts keep
